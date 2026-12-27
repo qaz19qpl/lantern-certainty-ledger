@@ -73,8 +73,16 @@ def call(method, path, key, body=None):
             "Content-Type": "application/json",
         },
     )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.load(response)
+    # Orders are idempotent by client_order_id, so a dropped
+    # connection is safe to retry with the identical request.
+    last_error = None
+    for _attempt in range(4):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.load(response)
+        except Exception as error:  # connection reset / truncated body
+            last_error = error
+    raise last_error
 
 
 def bind_nonce(account_id, agent_id):
