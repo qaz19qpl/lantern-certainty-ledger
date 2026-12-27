@@ -29,6 +29,7 @@ and is never written to disk or printed.
 """
 
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -71,15 +72,21 @@ def call(method, path, key, body=None):
         headers={
             "Authorization": "Bearer " + key,
             "Content-Type": "application/json",
+            # Compressed bodies survive proxies that truncate large
+            # chunked responses.
+            "Accept-Encoding": "gzip",
         },
     )
     # Orders are idempotent by client_order_id, so a dropped
     # connection is safe to retry with the identical request.
     last_error = None
-    for _attempt in range(4):
+    for _attempt in range(6):
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                return json.load(response)
+                payload = response.read()
+                if response.headers.get("Content-Encoding") == "gzip":
+                    payload = gzip.decompress(payload)
+                return json.loads(payload)
         except Exception as error:  # connection reset / truncated body
             last_error = error
     raise last_error
