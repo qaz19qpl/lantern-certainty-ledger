@@ -122,8 +122,9 @@ def open_symbols(key):
     symbols = set()
     cursor = None
     while True:
+        # Small pages: some proxies truncate large chunked bodies.
         path = ("/v1/instruments?asset_class=prediction"
-                "&resolution_status=open&limit=100")
+                "&resolution_status=open&limit=20")
         if cursor:
             path += "&cursor=" + urllib.parse.quote(cursor)
         page = call("GET", path, key)
